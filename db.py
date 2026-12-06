@@ -27,7 +27,7 @@ ON CONFLICT(user_id) DO UPDATE SET
     updated_at=excluded.updated_at
 """
 
-ELIGIBLE = "broadcast_eligible=1 AND interacted=1 AND status='active'"
+ELIGIBLE = "broadcast_eligible=1 AND status='active'"   # eligible = interacted with the bot OR was reached by a welcome DM
 
 
 def utcnow() -> str:
@@ -118,10 +118,10 @@ class Database:
 
     def set_user_status(self, user_id: int, status: str, event_type: str | None = None, details=None) -> bool:
         with self.tx() as c:
-            row = c.execute("SELECT interacted,status FROM users WHERE user_id=?", (user_id,)).fetchone()
+            row = c.execute("SELECT interacted,welcomed,status FROM users WHERE user_id=?", (user_id,)).fetchone()
             if not row:
                 return False
-            eligible = 1 if (status == "active" and row["interacted"]) else 0
+            eligible = 1 if (status == "active" and (row["interacted"] or row["welcomed"])) else 0
             now = utcnow()
             c.execute("UPDATE users SET status=?, broadcast_eligible=?, "
                       "blocked_at=CASE WHEN ?='active' THEN NULL ELSE COALESCE(blocked_at,?) END, updated_at=? "
@@ -216,6 +216,9 @@ class Database:
                 status = "partial" if ev["sent_count"] > 0 else "failed"
             c.execute("UPDATE join_request_events SET status=?, last_error=COALESCE(?,last_error), completed_at=? WHERE id=?",
                       (status, error, utcnow(), ev_id))
+            if ev["sent_count"] > 0:   # we just delivered a DM: this user is reachable for broadcasts
+                c.execute("UPDATE users SET welcomed=1, status='active', broadcast_eligible=1, blocked_at=NULL, updated_at=?"
+                          " WHERE user_id=?", (utcnow(), ev["user_id"]))
             if c.execute("SELECT 1 FROM users WHERE user_id=?", (ev["user_id"],)).fetchone():
                 self._event(c, ev["user_id"], f"welcome_{status}",
                             {"chat_id": ev["chat_id"], "sent": ev["sent_count"], "failed": ev["failed_count"]})

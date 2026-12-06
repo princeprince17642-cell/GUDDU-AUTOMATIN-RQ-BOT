@@ -25,6 +25,11 @@ class TelegramError(Exception):
         )
 
     @property
+    def cannot_initiate(self) -> bool:
+        """The user never started the bot and no join-request window is open."""
+        return "can't initiate" in self.description.lower()
+
+    @property
     def deactivated(self) -> bool:
         return "deactivated" in self.description.lower()
 

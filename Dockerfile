@@ -1,6 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
+# Files sit flat in the repo root (GitHub web upload); rebuild the package layout here
 COPY *.py /app/tgbot/
-COPY 001_initial.sql /app/tgbot/migrations/001_initial.sql
+COPY *.sql /app/tgbot/migrations/
 ENV PYTHONUNBUFFERED=1 DATABASE_PATH=/data/bot.db LOG_FILE=/data/bot.log
 CMD ["python", "-m", "tgbot"]

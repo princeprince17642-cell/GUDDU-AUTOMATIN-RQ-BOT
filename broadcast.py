@@ -144,7 +144,8 @@ class BroadcastService:
         except TelegramError as e:
             if e.blocked:
                 await adb.mark_recipient(bid, uid, "blocked", str(e))
-                await adb.set_user_status(uid, "deactivated" if e.deactivated else "blocked", "broadcast_blocked", {"broadcast": bid})
+                status = "inactive" if e.cannot_initiate else ("deactivated" if e.deactivated else "blocked")
+                await adb.set_user_status(uid, status, "broadcast_blocked", {"broadcast": bid, "reason": e.description})
             else:
                 await adb.mark_recipient(bid, uid, "failed", str(e))
                 log.warning("broadcast %s -> %s failed: %s", bid, uid, e)
