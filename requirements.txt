@@ -1,0 +1,1 @@
+# No third-party dependencies: the bot uses only the Python 3.11+ standard library.
